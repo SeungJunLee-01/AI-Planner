@@ -95,6 +95,8 @@ input[type=checkbox] { width: 20px; height: 20px; flex: none; }
 .timeline-item.minor .title { font-weight: 400; color: var(--muted); }
 .timeline-item.need-check { border-left: 3px solid var(--warn); padding-left: 8px; }
 .note { font-size: 13px; color: var(--muted); }
+.editable { cursor: pointer; }
+.edit-hint { font-size: 11px; opacity: .45; }
 
 .badge { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 99px; background: #f3f4f6; color: var(--muted); margin-right: 4px; }
 .badge.must { background: #fee2e2; color: var(--bad); }

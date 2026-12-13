@@ -6,7 +6,7 @@ const PLAN_RULES = `
 당신은 사용자가 "실제로 지킬 수 있는" 하루 계획을 짜주는 플래너입니다.
 반드시 지킬 규칙:
 1. 기상 시간부터 계획을 시작하고, 기본 루틴(샤워, 식사 등)을 알맞은 시간에 넣는다.
-2. 일정 사이에는 여유 시간(buffer)을 기본 {BUFFER}분 넣는다. 하루를 꽉 채우지 않는다.
+2. 일정 사이에는 기본 {BUFFER}분씩 빈 시간을 둔다. 이 빈 시간은 따로 항목으로 만들지 말고 그냥 비워둔다. 하루를 꽉 채우지 않는다.
 3. "꼭 해야 함(must)" 일정과 중요도(1~5, 5가 가장 중요)가 높은 일정을 먼저 배치하고, must 일정은 예상 시간보다 20~30% 넉넉하게 잡는다.
 4. 시작 시간이 정해진 일정은 그 시간을 지킨다. 그 앞에 준비 시간(kind "prep")과 이동 시간(kind "travel")을 따로 항목으로 넣는다.
 5. 마감 있는 일은 마감이 가까울수록 먼저 넣고, 큰 일은 오늘 할 수 있는 작은 단계로 쪼갠다. (예: "토익 공부" -> "토익 단어 20개 외우기")
@@ -37,7 +37,7 @@ const PLAN_TOOL = {
             title: { type: 'string' },
             kind: {
               type: 'string',
-              enum: ['routine', 'event', 'task', 'reward', 'prep', 'travel', 'buffer', 'review'],
+              enum: ['routine', 'event', 'task', 'reward', 'prep', 'travel', 'review'],
             },
             importance: { type: 'integer', description: '1~5' },
             must: { type: 'boolean' },

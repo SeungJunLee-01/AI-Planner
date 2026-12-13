@@ -381,7 +381,8 @@ function viewHome() {
   html += plan.comment ? `<div class="comment">🤖 ${esc(plan.comment)}</div>` : '';
   html += `<div class="card"><div class="between"><h2>시간표</h2><span class="muted">완료 ${doneCount}/${checkable.length}</span></div>`;
 
-  for (const it of items) {
+  // 여유 시간(buffer)은 화면에 보여주지 않아요 (빈칸으로만 남겨둬요)
+  for (const it of items.filter((i) => i.kind !== 'buffer')) {
     const isNow = isToday && nowMin >= it.s && nowMin < it.e;
     const ended = (isToday && nowMin >= it.e) || d < dateStr();
     const needCheck = CHECKABLE.includes(it.kind) && ended && !it.check;
@@ -392,21 +393,22 @@ function viewHome() {
     if (it.check) badges += it.check.done ? `<span class="badge done">✔ 완료 ${it.check.actual ?? ''}분</span>` : `<span class="badge fail">✘ 못함</span>`;
 
     let action = '';
-    if (CHECKABLE.includes(it.kind)) action = `<button class="btn small ${needCheck ? '' : 'secondary'}" data-action="openCheck" data-id="${it.id}">${it.check ? '수정' : '체크'}</button>`;
+    if (CHECKABLE.includes(it.kind)) action = `<button class="btn small ${needCheck ? '' : 'secondary'}" data-action="openCheck" data-id="${it.id}">${it.check ? '다시 체크' : '체크'}</button>`;
     if (it.kind === 'review') action = `<button class="btn small secondary" data-action="openReview">평가</button>`;
 
     html += `
       <div class="${cls}">
         <div class="time">${it.start} ~ ${it.end}</div>
-        <div class="body">
-          <div class="title">${esc(it.title)}</div>
+        <div class="body editable" data-action="openEdit" data-id="${it.id}">
+          <div class="title">${esc(it.title)} <span class="edit-hint">✏️</span></div>
           <div>${badges}</div>
           ${it.note ? `<div class="note">${esc(it.note)}</div>` : ''}
         </div>
         ${action ? `<div>${action}</div>` : ''}
       </div>`;
   }
-  html += `</div>`;
+  html += `<p class="muted">항목을 누르면 시간이나 내용을 고칠 수 있어요.</p>
+    <button class="btn secondary" data-action="openEdit" data-id="">+ 항목 추가</button></div>`;
 
   html += `
     <div class="row">
@@ -458,6 +460,88 @@ function saveCheck() {
   closeModal();
   render();
   toast('기록했어요!');
+}
+
+// ---------- 계획 직접 수정 ----------
+// 자정을 넘긴 시간(예: 00:30)도 순서가 맞도록 기상 시간 기준으로 분을 계산해요
+function sortKey(plan, t) {
+  const m = toMin(t);
+  const wake = toMin(plan.wakeTime || '05:00') - 120;
+  return m < wake ? m + 1440 : m;
+}
+function sortPlanItems(plan) {
+  plan.items.sort((a, b) => sortKey(plan, a.start) - sortKey(plan, b.start));
+}
+
+function openEdit(id) {
+  const plan = data.plans[ui.viewDate];
+  const isNew = !id;
+  const it = isNew
+    ? { start: nowTime(), end: nowTime(), title: '', kind: 'task', importance: 3, must: false, note: '' }
+    : plan.items.find((x) => x.id === id);
+  if (!it) return;
+  ui.editId = id || null;
+  const kinds = ['routine', 'event', 'task', 'reward', 'prep', 'travel', 'review'];
+  openModal(`
+    <h2>${isNew ? '+ 항목 추가' : '✏️ 항목 수정'}</h2>
+    <label>제목</label><input id="edTitle" value="${esc(it.title)}" placeholder="예: 과제하기" />
+    <div class="row">
+      <div><label>시작</label><input id="edStart" type="time" value="${it.start}" /></div>
+      <div><label>끝</label><input id="edEnd" type="time" value="${it.end}" /></div>
+    </div>
+    <p class="muted">시간을 바꿔도 다른 일정은 그대로 있어요.</p>
+    <div class="row">
+      <div><label>종류</label>
+        <select id="edKind">${kinds.map((k) => `<option value="${k}" ${it.kind === k ? 'selected' : ''}>${KIND_LABEL[k]}</option>`).join('')}</select>
+      </div>
+      <div><label>중요도 (1~5)</label>
+        <select id="edImp"><option value="">없음</option>${[1, 2, 3, 4, 5].map((n) => `<option ${Number(it.importance) === n ? 'selected' : ''}>${n}</option>`).join('')}</select>
+      </div>
+    </div>
+    <label class="check"><input id="edMust" type="checkbox" ${it.must ? 'checked' : ''} /> 꼭 해야 함</label>
+    <label>메모 (선택)</label><input id="edNote" value="${esc(it.note || '')}" />
+    <button class="btn" data-action="saveEdit">저장</button>
+    ${isNew ? '' : '<button class="btn danger" data-action="deleteItem">이 항목 삭제</button>'}
+    <button class="btn ghost" data-action="closeModal">취소</button>
+  `);
+}
+
+function saveEdit() {
+  const plan = data.plans[ui.viewDate];
+  const title = val('edTitle');
+  const start = val('edStart');
+  const end = val('edEnd');
+  if (!title) return toast('제목을 적어주세요.');
+  if (!start || !end) return toast('시작과 끝 시간을 넣어주세요.');
+  if (start === end) return toast('시작과 끝 시간이 같아요.');
+  const fields = {
+    title, start, end, kind: val('edKind'),
+    importance: val('edImp') ? Number(val('edImp')) : undefined,
+    must: $('#edMust').checked, note: val('edNote'),
+  };
+  if (ui.editId) {
+    Object.assign(plan.items.find((x) => x.id === ui.editId), fields);
+  } else {
+    plan.items.push({ id: uid(), ...fields });
+  }
+  sortPlanItems(plan);
+  plan.editedAt = new Date().toISOString();
+  save();
+  scheduleNotifications(plan);
+  closeModal();
+  render();
+  toast('수정했어요.');
+}
+
+function deleteItem() {
+  if (!confirm('이 항목을 삭제할까요?')) return;
+  const plan = data.plans[ui.viewDate];
+  plan.items = plan.items.filter((x) => x.id !== ui.editId);
+  save();
+  scheduleNotifications(plan);
+  closeModal();
+  render();
+  toast('삭제했어요.');
 }
 
 function openReplan() {
@@ -944,6 +1028,9 @@ const actions = {
   openReplan,
   doReplan,
   openReview,
+  openEdit: (el) => openEdit(el.dataset.id),
+  saveEdit,
+  deleteItem,
   saveReview,
 
   addEvent() {
