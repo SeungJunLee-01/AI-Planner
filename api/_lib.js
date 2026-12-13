@@ -60,7 +60,9 @@ export async function callClaudeTool({ system, messages, tool, maxTokens = 8000 
       system,
       messages,
       tools: [tool],
-      tool_choice: { type: 'tool', name: tool.name },
+      // 일부 모델은 도구 사용을 "강제"하는 옵션을 지원하지 않아서 auto로 두고,
+      // 시스템 지시문으로 도구를 쓰라고 안내해요.
+      tool_choice: { type: 'auto' },
     }),
   });
 
@@ -73,6 +75,21 @@ export async function callClaudeTool({ system, messages, tool, maxTokens = 8000 
     throw new Error('계획이 너무 길어서 중간에 잘렸어요. 일정을 조금 줄여서 다시 해주세요.');
   }
   const block = (data.content || []).find((b) => b.type === 'tool_use');
-  if (!block) throw new Error('AI가 계획을 돌려주지 않았어요. 다시 시도해주세요.');
-  return block.input;
+  if (block) return block.input;
+
+  // 도구 대신 글로 답했다면, 글 속 JSON을 꺼내 봐요
+  const text = (data.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
+  try {
+    return extractJson(text);
+  } catch (_) {
+    throw new Error('AI가 계획을 올바른 형식으로 주지 않았어요. 다시 시도해주세요.');
+  }
+}
+
+// AI 답변 글에서 JSON 부분만 꺼내기
+export function extractJson(text) {
+  const start = text.indexOf('{');
+  const end = text.lastIndexOf('}');
+  if (start === -1 || end === -1) throw new Error('JSON 없음');
+  return JSON.parse(text.slice(start, end + 1));
 }

@@ -61,7 +61,7 @@ export default async function handler(req, res) {
   try {
     if (mode === 'plan' || mode === 'replan') {
       const buffer = context.bufferMin ?? 10;
-      const system = PLAN_RULES.replace('{BUFFER}', buffer) + '\n완성한 계획은 submit_plan 도구로 제출하세요.';
+      const system = PLAN_RULES.replace('{BUFFER}', buffer) + '\n완성한 계획은 반드시 submit_plan 도구를 호출해서 제출하세요. 도구 밖에 따로 글을 쓰지 마세요.';
       let userText;
       if (mode === 'plan') {
         userText = `아래 정보로 ${context.date} 하루 계획을 짜주세요.\n\n${JSON.stringify(context, null, 2)}`;
@@ -73,12 +73,15 @@ export default async function handler(req, res) {
           `이미 끝난 항목은 넣지 마세요. 평가 항목(review)은 유지하세요.\n\n` +
           JSON.stringify(context, null, 2);
       }
-      const plan = await callClaudeTool({
-        system,
-        messages: [{ role: 'user', content: userText }],
-        tool: PLAN_TOOL,
-        maxTokens: 8000,
-      });
+      // 형식이 어긋나면 한 번 더 시도해요
+      let plan;
+      try {
+        plan = await callClaudeTool({ system, messages: [{ role: 'user', content: userText }], tool: PLAN_TOOL, maxTokens: 8000 });
+      } catch (e) {
+        if (e.message.startsWith('Claude API 오류')) throw e;
+        plan = await callClaudeTool({ system, messages: [{ role: 'user', content: userText }], tool: PLAN_TOOL, maxTokens: 8000 });
+      }
+      if (!Array.isArray(plan.items)) throw new Error('AI가 계획 항목을 주지 않았어요. 다시 시도해주세요.');
       return res.status(200).json(plan);
     }
 
