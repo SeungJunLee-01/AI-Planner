@@ -1,6 +1,6 @@
 # AI 하루 플래너
 
-AI(Claude)가 준비·이동 시간까지 고려해 지킬 수 있는 하루 계획을 짜주고,
+AI(Gemini 또는 Claude)가 준비·이동 시간까지 고려해 지킬 수 있는 하루 계획을 짜주고,
 실행 기록과 회고를 바탕으로 계획을 점점 내게 맞게 고쳐주는 안드로이드용 웹앱(PWA)이에요.
 
 ## 폴더 구성
@@ -9,7 +9,7 @@ AI(Claude)가 준비·이동 시간까지 고려해 지킬 수 있는 하루 계
 | --- | --- |
 | `index.html`, `styles.css`, `app.js` | 앱 화면과 동작 |
 | `sw.js`, `manifest.webmanifest`, `icons/` | 휴대폰에 앱처럼 설치하기 + 알림 받기 |
-| `api/ai.js` | Claude에게 계획·다시 짜기·분석·코치 대화를 요청하는 서버 기능 |
+| `api/ai.js`, `api/_lib.js` | AI(Gemini 또는 Claude)에게 계획·다시 짜기·분석·코치 대화를 요청하는 서버 기능 |
 | `api/notify.js`, `api/push.js`, `api/config.js` | 앱을 닫아도 오는 알림 (선택 기능) |
 | `.env.example` | Vercel에 넣을 설정값 예시 |
 
@@ -20,7 +20,9 @@ AI(Claude)가 준비·이동 시간까지 고려해 지킬 수 있는 하루 계
 ## 1단계: 인터넷에 올리기 (배포)
 
 ### 준비물
-1. **Anthropic API 키**: https://console.anthropic.com 가입 → 크레딧 충전 → API Keys에서 키 만들기
+1. **AI API 키 (둘 중 하나)**
+   - **Gemini (무료로 시작 가능)**: https://aistudio.google.com 에 구글 계정으로 로그인 → **Get API key** → **Create API key**
+   - Claude (유료): https://console.anthropic.com 가입 → 크레딧 충전 → API Keys에서 키 만들기
 2. **GitHub 계정**: https://github.com
 3. **Vercel 계정**: https://vercel.com (GitHub 계정으로 가입하면 편해요)
 
@@ -30,7 +32,7 @@ AI(Claude)가 준비·이동 시간까지 고려해 지킬 수 있는 하루 계
    (`.env.example`처럼 점으로 시작하는 파일이 안 보이면 없어도 괜찮아요.)
 3. Vercel에서 **Add New → Project** → 방금 만든 저장소를 **Import** 해요.
 4. **Environment Variables**에 아래 두 개를 꼭 넣어요.
-   - `ANTHROPIC_API_KEY` = 발급받은 API 키
+   - `GEMINI_API_KEY` = Gemini 키 (Claude를 쓰면 대신 `ANTHROPIC_API_KEY`)
    - `APP_PASSWORD` = 앱 비밀번호 (직접 정하기)
 5. **Deploy**를 누르면 1~2분 뒤 `https://ai-planner-xxxx.vercel.app` 같은 주소가 생겨요.
 
@@ -60,10 +62,12 @@ AI(Claude)가 준비·이동 시간까지 고려해 지킬 수 있는 하루 계
 
 ## 비용 참고
 - Vercel, Upstash QStash: 혼자 쓰는 정도는 무료 범위
-- Claude API: 계획을 짤 때마다 요금이 나가요. Opus는 가장 비싼 모델이라, 부담되면
-  Vercel에 `ANTHROPIC_MODEL` 값을 더 저렴한 모델로 넣으면 바뀌어요.
+- Gemini: 무료 등급 안에서는 돈이 들지 않아요. 대신 하루·분당 사용 횟수 제한이 있어요.
+- Claude API: 계획을 짤 때마다 요금이 나가요. 나중에 Claude로 바꾸려면 Vercel에
+  `ANTHROPIC_API_KEY`를 넣고 `AI_PROVIDER` = `claude`로 설정한 뒤 Redeploy 하세요.
 
 ## 자주 생기는 문제
 - **"비밀번호가 맞지 않아요"**: 설정 → 비밀번호 다시 입력
-- **"ANTHROPIC_API_KEY가 설정되지 않았어요"**: Vercel 환경변수 확인 후 Redeploy
-- **계획 짜기가 오래 걸려요**: Opus는 30초~1분 걸릴 수 있어요.
+- **"GEMINI_API_KEY가 설정되지 않았어요"**: Vercel 환경변수 확인 후 Redeploy
+- **"무료 사용량을 다 썼어요"**: Gemini 무료 횟수 제한. 잠시 후 또는 다음 날 다시 시도
+- **계획 짜기가 오래 걸려요**: 30초~1분 걸릴 수 있어요.
