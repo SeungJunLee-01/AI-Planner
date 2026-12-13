@@ -1,6 +1,6 @@
 // AI 기능 하나로 모은 서버 주소: /api/ai
 // mode: "plan"(계획 짜기) | "replan"(다시 짜기) | "analyze"(기록 분석) | "coach"(코치 대화)
-import { checkPassword, deny, callAI, extractJson } from './_lib.js';
+import { checkPassword, deny, callClaude, extractJson } from './_lib.js';
 
 const PLAN_RULES = `
 당신은 사용자가 "실제로 지킬 수 있는" 하루 계획을 짜주는 플래너입니다.
@@ -57,7 +57,7 @@ export default async function handler(req, res) {
           `이미 끝난 항목은 넣지 마세요. 평가 항목(review)은 유지하세요.\n\n` +
           JSON.stringify(context, null, 2);
       }
-      const text = await callAI({ system, messages: [{ role: 'user', content: userText }], json: true });
+      const text = await callClaude({ system, messages: [{ role: 'user', content: userText }] });
       return res.status(200).json(extractJson(text));
     }
 
@@ -66,7 +66,7 @@ export default async function handler(req, res) {
         '당신은 친절하지만 솔직한 생활 습관 코치입니다. 사용자의 계획 실행 기록을 보고, ' +
         '점수 흐름, 자주 시간이 초과되는 일, 반복되는 실패 이유를 짚은 뒤 ' +
         '내일부터 바로 해볼 수 있는 개선 방법 3가지를 알려주세요. 한국어로, 짧고 구체적으로.';
-      const text = await callAI({
+      const text = await callClaude({
         system,
         messages: [{ role: 'user', content: JSON.stringify(context, null, 2) }],
         maxTokens: 1500,
@@ -82,7 +82,7 @@ export default async function handler(req, res) {
       const clean = messages
         .filter((m) => (m.role === 'user' || m.role === 'assistant') && m.content)
         .slice(-20);
-      const text = await callAI({ system, messages: clean, maxTokens: 1500 });
+      const text = await callClaude({ system, messages: clean, maxTokens: 1500 });
       return res.status(200).json({ text });
     }
 
