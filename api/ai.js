@@ -1,6 +1,6 @@
 // AI 기능 하나로 모은 서버 주소: /api/ai
 // mode: "plan"(계획 짜기) | "replan"(다시 짜기) | "analyze"(기록 분석) | "coach"(코치 대화)
-import { checkPassword, deny, callClaude, extractJson } from './_lib.js';
+import { checkPassword, deny, callClaude, callClaudeTool } from './_lib.js';
 
 const PLAN_RULES = `
 당신은 사용자가 "실제로 지킬 수 있는" 하루 계획을 짜주는 플래너입니다.
@@ -18,23 +18,39 @@ const PLAN_RULES = `
 11. 모든 시간은 24시간제 "HH:MM" 형식, 항목은 시간 순서대로, 겹치지 않게.
 `;
 
-const OUTPUT_FORMAT = `
-반드시 아래 JSON 형식으로만 답하세요. 다른 말은 쓰지 마세요.
-{
-  "items": [
-    {
-      "start": "07:00",
-      "end": "07:15",
-      "title": "샤워",
-      "kind": "routine | event | task | reward | prep | travel | buffer | review",
-      "importance": 1,
-      "must": false,
-      "note": "짧은 팁 (선택)"
-    }
-  ],
-  "comment": "이 계획의 핵심을 2~3문장으로 (난이도를 조절했다면 이유 포함)"
-}
-`;
+// AI가 계획을 "정해진 양식"으로만 돌려주게 하는 도구 정의
+// (글로 JSON을 쓰게 하면 가끔 따옴표 하나 때문에 깨져서, 양식을 강제해요)
+const PLAN_TOOL = {
+  name: 'submit_plan',
+  description: '완성한 하루 계획을 제출한다.',
+  input_schema: {
+    type: 'object',
+    properties: {
+      items: {
+        type: 'array',
+        description: '시간 순서대로 정렬된 계획 항목',
+        items: {
+          type: 'object',
+          properties: {
+            start: { type: 'string', description: '24시간제 HH:MM' },
+            end: { type: 'string', description: '24시간제 HH:MM' },
+            title: { type: 'string' },
+            kind: {
+              type: 'string',
+              enum: ['routine', 'event', 'task', 'reward', 'prep', 'travel', 'buffer', 'review'],
+            },
+            importance: { type: 'integer', description: '1~5' },
+            must: { type: 'boolean' },
+            note: { type: 'string', description: '짧은 팁 (선택)' },
+          },
+          required: ['start', 'end', 'title', 'kind'],
+        },
+      },
+      comment: { type: 'string', description: '이 계획의 핵심을 2~3문장으로 (난이도를 조절했다면 이유 포함)' },
+    },
+    required: ['items', 'comment'],
+  },
+};
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST만 가능해요.' });
@@ -45,7 +61,7 @@ export default async function handler(req, res) {
   try {
     if (mode === 'plan' || mode === 'replan') {
       const buffer = context.bufferMin ?? 10;
-      const system = PLAN_RULES.replace('{BUFFER}', buffer) + OUTPUT_FORMAT;
+      const system = PLAN_RULES.replace('{BUFFER}', buffer) + '\n완성한 계획은 submit_plan 도구로 제출하세요.';
       let userText;
       if (mode === 'plan') {
         userText = `아래 정보로 ${context.date} 하루 계획을 짜주세요.\n\n${JSON.stringify(context, null, 2)}`;
@@ -57,8 +73,13 @@ export default async function handler(req, res) {
           `이미 끝난 항목은 넣지 마세요. 평가 항목(review)은 유지하세요.\n\n` +
           JSON.stringify(context, null, 2);
       }
-      const text = await callClaude({ system, messages: [{ role: 'user', content: userText }] });
-      return res.status(200).json(extractJson(text));
+      const plan = await callClaudeTool({
+        system,
+        messages: [{ role: 'user', content: userText }],
+        tool: PLAN_TOOL,
+        maxTokens: 8000,
+      });
+      return res.status(200).json(plan);
     }
 
     if (mode === 'analyze') {

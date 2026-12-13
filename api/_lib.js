@@ -42,10 +42,37 @@ export async function callClaude({ system, messages, maxTokens = 4000 }) {
     .join('');
 }
 
-// AI 답변에서 JSON 부분만 꺼내기
-export function extractJson(text) {
-  const start = text.indexOf('{');
-  const end = text.lastIndexOf('}');
-  if (start === -1 || end === -1) throw new Error('AI 답변에서 JSON을 찾지 못했어요.');
-  return JSON.parse(text.slice(start, end + 1));
+// Claude가 정해진 양식(도구)으로만 답하게 해서, 항상 올바른 데이터를 받아요
+export async function callClaudeTool({ system, messages, tool, maxTokens = 8000 }) {
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  if (!apiKey) throw new Error('서버에 ANTHROPIC_API_KEY가 설정되지 않았어요.');
+
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-api-key': apiKey,
+      'anthropic-version': '2023-06-01',
+    },
+    body: JSON.stringify({
+      model: process.env.ANTHROPIC_MODEL || 'claude-opus-5-5',
+      max_tokens: maxTokens,
+      system,
+      messages,
+      tools: [tool],
+      tool_choice: { type: 'tool', name: tool.name },
+    }),
+  });
+
+  const data = await r.json();
+  if (!r.ok) {
+    const msg = data?.error?.message || JSON.stringify(data);
+    throw new Error('Claude API 오류: ' + msg);
+  }
+  if (data.stop_reason === 'max_tokens') {
+    throw new Error('계획이 너무 길어서 중간에 잘렸어요. 일정을 조금 줄여서 다시 해주세요.');
+  }
+  const block = (data.content || []).find((b) => b.type === 'tool_use');
+  if (!block) throw new Error('AI가 계획을 돌려주지 않았어요. 다시 시도해주세요.');
+  return block.input;
 }
