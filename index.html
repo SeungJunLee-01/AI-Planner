@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#4f46e5" />
+  <title>AI 플래너</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <h1 id="title">AI 플래너</h1>
+    <button id="settingsBtn" class="icon-btn" aria-label="설정">⚙️</button>
+  </header>
+
+  <main id="view"></main>
+
+  <nav class="tabbar">
+    <button data-tab="home" class="active"><span>🏠</span>홈</button>
+    <button data-tab="plan"><span>🗓️</span>계획</button>
+    <button data-tab="tasks"><span>📋</span>할 일</button>
+    <button data-tab="records"><span>📈</span>기록</button>
+    <button data-tab="coach"><span>💬</span>코치</button>
+  </nav>
+
+  <!-- 팝업 창 -->
+  <div id="modal" class="modal hidden">
+    <div class="modal-box">
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <!-- 로딩 표시 -->
+  <div id="loading" class="loading hidden">
+    <div class="spinner"></div>
+    <p id="loadingText">AI가 생각하는 중...</p>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

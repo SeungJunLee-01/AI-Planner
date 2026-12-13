@@ -1,0 +1,10 @@
+{
+  "name": "ai-planner",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "AI 하루 계획 앱 (안드로이드용 PWA)",
+  "dependencies": {
+    "web-push": "^3.6.7"
+  }
+}
